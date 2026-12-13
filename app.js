@@ -76,7 +76,16 @@ function notifica(msg, ko) {
   const t = $('toast'); t.textContent = msg; t.className = 'toast' + (ko ? ' ko' : ''); t.hidden = false;
   clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 7000);
 }
-function err(m) { const e = $('e'); if (e) e.textContent = m; }
+function err(m) {
+  let e = $('e');
+  if (!m) { if (e) e.remove(); return; }
+  if (!e) {
+    e = document.createElement('div'); e.id = 'e'; e.className = 'err'; e.setAttribute('role', 'alert');
+    const f = document.querySelector('form[data-form]'); if (!f) return;
+    f.insertBefore(e, f.querySelector('button[type=submit]'));
+  }
+  e.textContent = m;
+}
 async function amb(btn, fn) {
   if (btn) btn.disabled = true;
   try { await fn(); } finally { if (btn && btn.isConnected) btn.disabled = false; }
@@ -121,24 +130,39 @@ const ACT = {
   filtre(b) { st.filtre = b.dataset.f; pintaCupons(); },
   surt() { surt(); },
   async regen(b) {
-    if (!b.dataset.conf) {
-      const sp = b.querySelector('span'); b.dataset.conf = '1'; b.dataset.text = sp.textContent; sp.textContent = 'Confirma: el QR actual deixarà de funcionar'; b.classList.add('conf');
-      clearTimeout(confT); confT = setTimeout(() => { if (b.isConnected) { delete b.dataset.conf; b.querySelector('span').textContent = b.dataset.text; b.classList.remove('conf'); } }, 6000);
+    const sp = b.querySelector('span');
+    if (!b.dataset.conf) {     // primer clic: demana confirmació sense canviar la mida del botó
+      b.dataset.conf = '1'; b.dataset.text = sp.textContent; sp.textContent = 'Segur? Torna a prémer'; b.classList.add('conf');
+      notifica('El QR actual deixarà de funcionar. Prem «Regenerar QR» un altre cop per confirmar.');
+      clearTimeout(confT); confT = setTimeout(() => { if (b.isConnected && b.dataset.conf) { delete b.dataset.conf; sp.textContent = b.dataset.text; b.classList.remove('conf'); } }, 6000);
       return;
     }
     clearTimeout(confT);
     await amb(b, async () => {
-      try { st.token = await call('/rest/v1/rpc/regenerar_mi_token', {method: 'POST', body: {}}); notifica('QR regenerat. L’anterior ja no funciona.'); render(); }
-      catch (e) { notifica(e.message, true); }
+      try {
+        st.token = await call('/rest/v1/rpc/regenerar_mi_token', {method: 'POST', body: {}});
+        delete b.dataset.conf; sp.textContent = b.dataset.text; b.classList.remove('conf');
+        paint(); notifica('QR regenerat. L’anterior ja no funciona.');   // només es repinta la targeta: la resta de la pantalla no es mou
+      } catch (e) { notifica(e.message, true); }
     });
   },
-  baixa() {
-    const cv = $('cv'); if (!cv) return;
-    cv.toBlob(b => {
-      if (!b) return notifica('No s’ha pogut crear la imatge.', true);
-      const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'carnet-' + st.socio.numero_socio + '.png'; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-    });
+  async baixa(b) {
+    const cv = $('cv'); if (!cv || !st.socio) return;
+    notifica('Preparant la imatge…');
+    await amb(b, () => new Promise(res => cv.toBlob(async blob => {
+      try {
+        if (!blob) throw new Error('No s’ha pogut crear la imatge. Torna-ho a provar.');
+        const nom = 'carnet-' + st.socio.numero_socio + '.png', fitxer = new File([blob], nom, {type: 'image/png'});
+        if (matchMedia('(pointer: coarse)').matches && navigator.canShare && navigator.canShare({files: [fitxer]})) {
+          try { await navigator.share({files: [fitxer], title: 'Carnet de soci'}); } catch (e) { if (e.name !== 'AbortError') throw e; }   // mòbil: full de compartir (desar a fotos, fitxers…)
+        } else {
+          const u = URL.createObjectURL(blob), l = document.createElement('a');
+          l.href = u; l.download = nom; l.rel = 'noopener'; document.body.appendChild(l); l.click(); l.remove();
+          setTimeout(() => URL.revokeObjectURL(u), 30000);
+          notifica('Carnet descarregat: ' + nom);
+        }
+      } catch (e) { notifica(e.message, true); } finally { res(); }
+    }, 'image/png')));
   }
 };
 function carregaImg(u) { return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error('imatge')); i.src = u; }); }
@@ -221,16 +245,16 @@ function render() {
       <form class="panel" data-form="login" novalidate><h2>Entra al teu carnet</h2>
       <label for="num">Número de soci</label><input id="num" type="text" name="username" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="username" required>
       <label for="pw">Clau</label><input id="pw" name="password" type="password" autocomplete="current-password" required>
-      <div class="err" id="e" role="alert">${esc(falta ? 'Falta posar la clau pública a config.js.' : st.avis)}</div>
       <button class="btn p" id="go" type="submit">Entrar</button>
       <p class="small">${C.PREVIEW ? 'Previsualització: soci <b>0001</b> · clau <b>1234</b> (entra directe) o soci <b>0002</b> · clau <b>provisional1</b> (et demana triar una clau nova).' : 'Si és el teu primer accés, fes servir la clau que t’ha donat el club. Te’n demanarem una de nova.'}</p></form></div>`;
+    if (falta || st.avis) err(falta ? 'Falta posar la clau pública a config.js.' : st.avis);
     return;
   }
   if (mustChange()) {
     el.innerHTML = `<form class="panel" data-form="canvi" novalidate><h2>Tria la teva clau</h2><p class="small">És el primer accés: cal una clau pròpia de mínim 10 caràcters, amb lletres, que no sigui previsible.</p>
       <label for="n1">Clau nova</label><input id="n1" type="password" autocomplete="new-password" required>
       <label for="n2">Repeteix-la</label><input id="n2" type="password" autocomplete="new-password" required>
-      <div class="err" id="e" role="alert"></div><button class="btn p" id="gc" type="submit">Desar i continuar</button>
+      <button class="btn p" id="gc" type="submit">Desar i continuar</button>
       <button class="btn" type="button" data-act="surt">Sortir</button></form>`;
     el.firstElementChild.classList.add('panel-estret');
     return;
@@ -244,7 +268,7 @@ function render() {
     <aside><section class="panel"><h2>Accions</h2><div class="accions">
     <button class="acc primari" type="button" data-act="baixa">${ICO.baixa}<span>Descarregar carnet<br><small>Imatge PNG</small></span></button>
     <button class="acc" type="button" data-act="regen">${ICO.regen}<span>Regenerar QR</span></button>
-    <label class="acc" for="foto">${ICO.foto}<span>${s.foto_path ? 'Canviar foto' : 'Pujar foto'}</span></label><input id="foto" class="sr-only" type="file" accept="image/jpeg,image/png,image/webp" data-change="foto">
+    <label class="acc">${ICO.foto}<span>${s.foto_path ? 'Canviar foto' : 'Pujar foto'}</span><input id="foto" class="fitxer-ocult" type="file" accept="image/jpeg,image/png,image/webp" data-change="foto" aria-label="${s.foto_path ? 'Canviar foto' : 'Pujar foto'}"></label>
     <button class="acc lleuger" type="button" data-act="surt">${ICO.sortir}<span>Tancar sessió</span></button></div>
     ${s.foto_path ? '' : '<div class="warn">Puja una foto: el comerç la fa servir per comprovar que ets tu.</div>'}
     ${actiu ? '' : `<div class="warn">El teu estat és «${esc(s.estado)}»: el QR mostrarà NO ACTIU. Contacta amb el club.</div>`}

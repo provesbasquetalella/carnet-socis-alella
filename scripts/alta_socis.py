@@ -63,7 +63,13 @@ def main():
     ap = argparse.ArgumentParser(description="Alta de socis a Supabase")
     ap.add_argument("csv", type=Path, help="CSV amb columnes: numero,nom,cognoms")
     ap.add_argument("--dry-run", action="store_true", help="Només valida el CSV, no crea res")
+    ap.add_argument("--vence", default="2027-06-30",
+                    help="Data fins la qual el soci està al corrent de pagament (AAAA-MM-DD). Per defecte 2027-06-30 (final de la temporada 26/27)")
     args = ap.parse_args()
+    try:
+        datetime.strptime(args.vence, "%Y-%m-%d")
+    except ValueError:
+        sys.exit("--vence ha de tenir el format AAAA-MM-DD (p. ex. 2027-06-30)")
 
     socis = llegeix_csv(args.csv)
     print(f"{len(socis)} socis al CSV.")
@@ -121,6 +127,15 @@ def main():
                           json={"id": uid, "numero_socio": num, "nombre": s["nom"], "apellidos": s["cognoms"]})
         if r.status_code not in (200, 201, 204):
             print(f"  ERROR creant fitxa {etiqueta}: {r.status_code} {r.text} (es desfà l'usuari)")
+            requests.delete(f"{url}/auth/v1/admin/users/{uid}", headers=H, timeout=30)
+            errors += 1
+            continue
+
+        # 2b) Pagament al dia fins a --vence (fila a socios_admin)
+        r = requests.post(f"{url}/rest/v1/socios_admin", headers={**HJ, "Prefer": "return=minimal"}, timeout=30,
+                          json={"socio_id": uid, "vence": args.vence})
+        if r.status_code not in (200, 201, 204):
+            print(f"  ERROR creant el pagament de {etiqueta}: {r.status_code} {r.text} (es desfà l'usuari)")
             requests.delete(f"{url}/auth/v1/admin/users/{uid}", headers=H, timeout=30)
             errors += 1
             continue

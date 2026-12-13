@@ -26,7 +26,7 @@ async function comprova() {
   if (!L.tokenValid(id)) return pinta('ko', '<h1>✖ QR NO VÀLID</h1><p>Aquest enllaç no correspon a cap carnet de soci.</p>', false, 'av');
   const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), TIMEOUT);
   try {
-    const r = await fetch(C.SUPABASE_URL + '/functions/v1/verificar', {method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal,
+    const r = await fetch(C.SUPABASE_URL + '/functions/v1/' + (C.FUNCIO || 'verificar'), {method: 'POST', cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl.signal,
       headers: {'Content-Type': 'application/json'}, body: JSON.stringify({token: id})});
     const d = await r.json().catch(() => ({}));
     if (mi !== seq) return;   // ha arribat una resposta antiga

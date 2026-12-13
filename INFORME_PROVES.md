@@ -6,9 +6,9 @@ Versió 4 (amb l'escut). Executat a l'entorn de desenvolupament amb un Supabase 
 | Bateria | Proves | Resultat |
 | --- | --- | --- |
 | Lògica (`tests/lib.test.mjs`) | 8 | ✔ totes |
-| Funció Edge `verificar` (`tests/edge.test.mjs`) | 10 | ✔ totes |
-| Auditoria estàtica: secrets, CSP, XSS, SQL, imatges (`tests/estatic.test.mjs`) | 16 | ✔ totes |
-| Navegador real, Chromium (`tests/e2e_navegador.py`) | 12 | ✔ totes |
+| Funció Edge `verificar` (`tests/edge.test.mjs`) | 11 | ✔ totes |
+| Auditoria estàtica: secrets, CSP, XSS, SQL, imatges, CSS (`tests/estatic.test.mjs`) | 18 | ✔ totes |
+| Navegador real, Chromium (`tests/e2e_navegador.py`) | 13 | ✔ totes |
 | QR de la targeta descodificat amb OpenCV (targetes amb tokens diferents) | 40 | ✔ 40/40 |
 
 Mides provades al navegador: 320×568, 360×740, 390×844, 768×1024, 1024×768, 1280×800, 1920×1080 i 844×390 (horitzontal), en mode clar i fosc. Cap desbordament horitzontal, botons ≥ 44 px, camps de text ≥ 16 px (sense zoom a iOS).
@@ -41,3 +41,13 @@ Login i bloqueig després de 5 errors · canvi obligatori de clau amb regles · 
 - **Pla gratuït de Supabase:** es pausa als 7 dies sense activitat; sense còpies de seguretat diàries.
 - **Dades de proves:** els comerços i ofertes són inventats.
 - **Escut:** s'ha convertit a PNG des de dues imatges JPG; el resultat és net a les mides de la web, però per imprimir-lo a gran mida caldria l'original vectorial. Les proves comproven que totes les imatges carreguen i que el QR de la targeta es descodifica amb el logo i la filigrana.
+
+## Canvis de la versió 6 (detectats provant la web real)
+- **Botó «Descarregar carnet»:** ara dona feedback immediat, es desactiva mentre treballa, afegeix l'enllaç al DOM abans de fer clic (més fiable) i, al mòbil, obre el full de compartir. Prova nova: es descarrega un PNG vàlid de 1011×638 i es pot repetir.
+- **Quadre d'accions:** en prémer «Regenerar QR» tot es movia perquè el botó canviava de mida i la pantalla es redibuixava. Ara el botó manté la mida, només es repinta la targeta. Prova nova: les posicions de les caselles no canvien.
+- **Funció `verificar`:** accepta diversos orígens a `ALLOWED_ORIGIN` (separats per comes), per poder provar en local sense afluixar la producció.
+- **Avís de la consola `/.well-known/appspecific/com.chrome.devtools.json`:** és de Chrome en tenir F12 obert; la CSP el bloqueja correctament. No afecta els usuaris.
+- **Login (versió 7):** l'espai reservat per als missatges d'error es veia com una barra buida semblant a un camp. Ara no ocupa espai fins que hi ha un error, que surt en un quadre vermell. Prova nova: sense error, l'espai fa 0 px.
+- **Pujar una foto (versió 8):** després de triar el fitxer, el camp de fitxer amagat es tornava visible (barra taronja amb «Seleccionar archivo») i aixafava la casella «Canviar foto». La regla de visibilitat per focus, pensada per a l'enllaç «Salta al contingut», s'aplicava a tots els elements amagats. Ara només afecta aquest enllaç. Prova nova (comprovada que falla amb el codi antic).
+- **Barra vermella sota la clau (versió 8):** l'avís d'error ja no és un element fix: es crea només quan hi ha un error. Així no queda cap element buit on el navegador pugui mostrar un cursor de text (típic del mode «navegació amb cursor» de Chrome/Edge, que es pot desactivar amb la tecla F7).
+- **Botó de la foto (versió 9):** el camp de fitxer ara és invisible però cobreix la casella (patró estàndard): no es mostra mai en rebre el focus, es pot fer servir amb el teclat (anell de focus visible, Enter obre el selector) i no depèn de cap regla de CSS de «focus». Prova ampliada amb teclat, repetida 3 cops sense errors. Els recursos de la web porten `?v=9` perquè el navegador no reutilitzi fitxers antics.

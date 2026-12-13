@@ -1,4 +1,4 @@
-# Carnet digital de soci · CB Alella (versió 4 · amb l'escut del club)
+# Carnet digital de soci · CB Alella (versió 9)
 
 Web per a mòbil i ordinador (GitHub Pages) + Supabase. Targeta de la **temporada 2026/27** amb QR que es valida **en temps real**, i llistat d'**avantatges** (ofertes dels establiments vinculats) amb disseny de vals.
 
@@ -35,7 +35,7 @@ SQL Editor → New query. Si no ho has fet, executa `03_pagament_i_temporada.sql
 Edge Functions → `verificar` → editor → enganxa el nou `index.ts` → Deploy. Comprova:
 - **Verify JWT** desactivat;
 - secret `CLAU_SECRETA` = la teva secret key (`sb_secret_...`);
-- secret `ALLOWED_ORIGIN` = `https://provesbasquetalella.github.io` (només el domini).
+- secret `ALLOWED_ORIGIN` = `https://provesbasquetalella.github.io` (només el domini). Per provar la verificació en local pots posar-hi dos orígens separats per coma: `https://provesbasquetalella.github.io,http://localhost:8000` (i tornar-ho a deixar només amb el primer en acabar).
 
 ### 3. Supabase · ajustos d'Authentication (cal fer-ho a mà)
 - Sign In / Providers → **Allow new users to sign up: desactivat**.
@@ -44,6 +44,7 @@ Edge Functions → `verificar` → editor → enganxa el nou `index.ts` → Depl
 - Mantén el temps de vida del JWT en 3600 s (per defecte).
 
 ### 4. `config.js`
+Comprova que `FUNCIO` és el nom real de la funció a Supabase (la URL de la funció acaba en `/functions/v1/<nom>`; al teu projecte és `super-worker`).
 Posa la **Publishable key** (`sb_publishable_...`) on diu `POSA_AQUI_LA_TEVA_CLAU`. És pública.
 
 ### 5. GitHub
@@ -57,10 +58,10 @@ Settings → Pages → Deploy from a branch → `main` / `(root)` → Save. Adre
 ## Proves
 **Automàtiques (al teu ordinador, sense tocar Supabase)**
 ```bash
-node --test                                    # 34 proves: lògica, funció Edge, auditoria estàtica de seguretat i SQL
+node --test                                    # 37 proves: lògica, funció Edge, auditoria estàtica de seguretat i SQL
 pip install playwright opencv-python-headless pillow
 playwright install chromium
-python tests/e2e_navegador.py                  # 12 proves de navegador (login, QR, XSS, temps real, offline, responsiu…)
+python tests/e2e_navegador.py                  # 13 proves de navegador (login, QR, XSS, temps real, offline, responsiu…)
 ```
 **En directe contra el teu Supabase**
 ```bash
@@ -85,6 +86,9 @@ select s.numero_socio, s.nombre, s.apellidos, s.estado, a.vence,
        (s.estado = 'activo' and a.vence >= current_date) as qr_actiu
   from public.socios s left join public.socios_admin a on a.socio_id = s.id order by s.numero_socio;
 ```
+
+## Quan canvies fitxers de la web
+Els fitxers `index.html` i `verificar.html` carreguen `style.css?v=9`, `app.js?v=9`, etc. **Si edites algun d'aquests fitxers, puja també els dos HTML amb el número augmentat (`?v=10`…)**: així tots els navegadors baixen la versió nova en lloc de fer servir la guardada. Si veus la versió antiga, prem Ctrl + F5.
 
 ## Escut i icones
 L'escut surt a la capçalera, a la targeta (amb una filigrana de l'àguila), al login i al val del club. Es va crear a partir de `Icono3.jpg` (àguila horitzontal) i `Icono2.jpg` (àguila en diagonal), convertits a PNG transparents. Si el club té els originals en vectorial (SVG/AI), es poden substituir els fitxers de `img/` mantenint el nom. La icona d'aplicació és l'àguila taronja sobre verd fosc.
